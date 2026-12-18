@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Payment Tracker</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Payment Tracker</h1>
+    <nav id="tabs">
+      <button data-tab="dashboard" class="active">Dashboard</button>
+      <button data-tab="received">Received</button>
+      <button data-tab="pending">Pending</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="tab-dashboard">
+      <div class="toolbar">
+        <label>From <input type="date" id="d-from" /></label>
+        <label>To <input type="date" id="d-to" /></label>
+        <button class="chip" data-range="month">This month</button>
+        <button class="chip" data-range="30">Last 30 days</button>
+        <button class="chip" data-range="fy">This FY</button>
+        <button class="chip" data-range="all">All time</button>
+      </div>
+
+      <div class="cards">
+        <div class="card"><span>Income in range</span><strong id="c-total">–</strong><small id="c-count"></small></div>
+        <div class="card"><span>Pending to receive</span><strong id="c-pending">–</strong><small id="c-pending-count"></small></div>
+        <div class="card warn"><span>Overdue</span><strong id="c-overdue">–</strong><small id="c-overdue-count"></small></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel"><h2>Monthly income</h2><div id="monthly"></div></div>
+        <div class="panel"><h2>Income per client</h2><div id="per-client"></div></div>
+      </div>
+    </section>
+
+    <!-- Received -->
+    <section id="tab-received" hidden>
+      <div class="toolbar">
+        <h2>Payments received</h2>
+        <button class="primary" id="add-received">+ Add payment</button>
+      </div>
+      <div class="table-wrap"><table id="received-table"></table></div>
+    </section>
+
+    <!-- Pending -->
+    <section id="tab-pending" hidden>
+      <div class="toolbar">
+        <h2>Pending payments</h2>
+        <label>Show
+          <select id="pending-filter">
+            <option value="open" selected>Open (Pending + Partial)</option>
+            <option value="all">All</option>
+            <option>Pending</option><option>Partial</option><option>Paid</option><option>Cancelled</option>
+          </select>
+        </label>
+        <button class="primary" id="add-pending">+ Add pending</button>
+      </div>
+      <div class="table-wrap"><table id="pending-table"></table></div>
+    </section>
+  </main>
+
+  <!-- Add / edit dialog -->
+  <dialog id="dlg">
+    <form id="form" method="dialog">
+      <h3 id="dlg-title"></h3>
+
+      <label>Client
+        <select id="f-client-select"></select>
+      </label>
+      <input id="f-client-new" placeholder="New client name" hidden />
+
+      <label><span id="f-date-label">Date</span>
+        <input type="date" id="f-date" required />
+      </label>
+      <label>Amount (₹)
+        <input type="number" id="f-amount" min="0" step="0.01" required />
+      </label>
+      <label>For which service
+        <input id="f-service" required />
+      </label>
+      <label id="f-status-wrap" hidden>Status
+        <select id="f-status">
+          <option>Pending</option><option>Partial</option><option>Paid</option><option>Cancelled</option>
+        </select>
+      </label>
+      <label>Notes (optional)
+        <textarea id="f-notes" rows="2"></textarea>
+      </label>
+
+      <p id="f-error" class="error" hidden></p>
+      <div class="actions">
+        <button type="button" id="f-cancel">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

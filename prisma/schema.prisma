@@ -1,0 +1,38 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Client {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  payments Payment[]
+  pendings Pending[]
+}
+
+// Money already received
+model Payment {
+  id       Int      @id @default(autoincrement())
+  client   Client   @relation(fields: [clientId], references: [id])
+  clientId Int
+  date     DateTime @db.Date
+  amount   Float
+  service  String
+  notes    String?
+}
+
+// Money still to be received
+model Pending {
+  id       Int      @id @default(autoincrement())
+  client   Client   @relation(fields: [clientId], references: [id])
+  clientId Int
+  dueDate  DateTime @db.Date
+  amount   Float
+  service  String
+  notes    String?
+  status   String   @default("Pending") // Pending | Partial | Paid | Cancelled
+}

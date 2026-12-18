@@ -1,0 +1,19 @@
+{
+  "name": "payment-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:push": "prisma db push",
+    "postinstall": "prisma generate",
+    "vercel-build": "prisma generate && prisma db push"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "prisma": "^6.0.0"
+  }
+}
