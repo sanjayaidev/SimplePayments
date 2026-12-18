@@ -6,6 +6,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const fmtDate = (s) => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 const fmtMonth = (s) => new Date(s + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 const STATUSES = ['Pending', 'Partial', 'Paid', 'Cancelled'];
+const TASK_STATUSES = ['To do', 'In progress', 'Done'];
 
 async function api(url, method = 'GET', body) {
   const res = await fetch(url, {
@@ -21,6 +22,7 @@ async function api(url, method = 'GET', body) {
 let clients = [];
 let received = [];
 let pendings = [];
+let tasks = [];
 let currentTab = 'dashboard';
 
 // ---------- tabs ----------
@@ -30,10 +32,11 @@ document.querySelectorAll('#tabs button').forEach((b) =>
 function showTab(tab) {
   currentTab = tab;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-  ['dashboard', 'received', 'pending'].forEach((t) => ($('#tab-' + t).hidden = t !== tab));
+  ['dashboard', 'received', 'pending', 'tasks'].forEach((t) => ($('#tab-' + t).hidden = t !== tab));
   if (tab === 'dashboard') loadDashboard();
   if (tab === 'received') loadReceived();
   if (tab === 'pending') loadPending();
+  if (tab === 'tasks') loadTasks();
 }
 const refresh = () => showTab(currentTab);
 
@@ -122,7 +125,7 @@ async function loadPending() {
       const overdue = ['Pending', 'Partial'].includes(p.status) && p.dueDate < today;
       return `<tr class="${overdue ? 'overdue' : ''}">
         <td>${esc(p.client)}</td>
-        <td>${fmtDate(p.dueDate)}${overdue ? ' <span class="badge">overdue</span>' : ''}</td>
+        <td class="due">${fmtDate(p.dueDate)}${overdue ? ' <span class="badge">overdue</span>' : ''}</td>
         <td>${esc(p.service)}</td><td class="num">${inr(p.amount)}</td>
         <td><select data-status="${p.id}">${STATUSES.map((s) => `<option${s === p.status ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
         <td class="notes">${esc(p.notes)}</td>
@@ -155,7 +158,53 @@ $('#pending-table').addEventListener('change', async (e) => {
 });
 $('#add-pending').addEventListener('click', () => openForm('pending'));
 
-// ---------- add / edit form ----------
+// ---------- tasks ----------
+async function loadTasks() {
+  tasks = await api('/api/tasks');
+  const f = $('#task-filter').value;
+  const list = tasks.filter((t) =>
+    f === 'all' ? true : f === 'open' ? t.status !== 'Done' : t.status === f
+  );
+  const today = ymd(new Date());
+  const rows = list
+    .map((t) => {
+      const overdue = t.status !== 'Done' && t.dueDate < today;
+      return `<tr class="${overdue ? 'overdue' : ''}">
+        <td>${esc(t.client)}</td>
+        <td>${esc(t.name)}</td>
+        <td class="due">${fmtDate(t.dueDate)}${overdue ? ' <span class="badge">overdue</span>' : ''}</td>
+        <td><select data-task-status="${t.id}">${TASK_STATUSES.map((s) => `<option${s === t.status ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td class="notes">${esc(t.details)}</td>
+        <td class="notes">${esc(t.notes)}</td>
+        <td class="num"><button class="link" data-edit="${t.id}">Edit</button><button class="link danger" data-del="${t.id}">Delete</button></td></tr>`;
+    })
+    .join('');
+  $('#task-table').innerHTML =
+    `<thead><tr><th>Client</th><th>Task</th><th>Due date</th><th>Status</th><th>Details</th><th>Notes</th><th></th></tr></thead>
+     <tbody>${rows || '<tr><td colspan="7" class="empty">No tasks here.</td></tr>'}</tbody>`;
+}
+$('#task-filter').addEventListener('change', loadTasks);
+$('#task-table').addEventListener('click', async (e) => {
+  const edit = e.target.dataset.edit, del = e.target.dataset.del;
+  if (edit) openForm('task', tasks.find((t) => t.id == edit));
+  if (del && confirm('Delete this task?')) {
+    await api('/api/tasks/' + del, 'DELETE');
+    refresh();
+  }
+});
+$('#task-table').addEventListener('change', async (e) => {
+  const id = e.target.dataset.taskStatus;
+  if (!id) return;
+  try {
+    await api(`/api/tasks/${id}/status`, 'PATCH', { status: e.target.value });
+  } catch (err) {
+    alert(err.message);
+  }
+  loadTasks();
+});
+$('#add-task').addEventListener('click', () => openForm('task'));
+
+// ---------- add / edit form (payments, pending entries, tasks) ----------
 const dlg = $('#dlg');
 let formKind = null, editingId = null;
 
@@ -184,14 +233,24 @@ async function openForm(kind, entry) {
   editingId = entry ? entry.id : null;
   await loadClients();
   const isPending = kind === 'pending';
-  $('#dlg-title').textContent = `${entry ? 'Edit' : 'Add'} ${isPending ? 'pending payment' : 'payment received'}`;
-  $('#f-date-label').textContent = isPending ? 'Due date' : 'Date';
-  $('#f-status-wrap').hidden = !isPending;
+  const isTask = kind === 'task';
+  const hasStatus = isPending || isTask;
+  const label = { received: 'payment received', pending: 'pending payment', task: 'task' }[kind];
+  $('#dlg-title').textContent = `${entry ? 'Edit' : 'Add'} ${label}`;
+  $('#f-date-label').textContent = hasStatus ? 'Due date' : 'Date';
+  $('#f-service-label').textContent = isTask ? 'Task name' : 'For which service';
+  $('#f-amount-wrap').hidden = isTask;
+  $('#f-amount').required = !isTask; // a hidden required field would silently block saving
+  $('#f-details-wrap').hidden = !isTask;
+  $('#f-status-wrap').hidden = !hasStatus;
+  const statuses = isTask ? TASK_STATUSES : STATUSES;
+  $('#f-status').innerHTML = statuses.map((s) => `<option>${s}</option>`).join('');
   fillClientSelect(entry && entry.client);
-  $('#f-date').value = entry ? (isPending ? entry.dueDate : entry.date) : ymd(new Date());
-  $('#f-amount').value = entry ? entry.amount : '';
-  $('#f-service').value = entry ? entry.service : '';
-  $('#f-status').value = entry ? entry.status : 'Pending';
+  $('#f-date').value = entry ? (hasStatus ? entry.dueDate : entry.date) : ymd(new Date());
+  $('#f-amount').value = entry && !isTask ? entry.amount : '';
+  $('#f-service').value = entry ? (isTask ? entry.name : entry.service) : '';
+  $('#f-details').value = entry && isTask ? entry.details : '';
+  $('#f-status').value = entry ? entry.status : statuses[0];
   $('#f-notes').value = entry ? entry.notes : '';
   $('#f-error').hidden = true;
   dlg.showModal();
@@ -201,17 +260,25 @@ $('#f-cancel').addEventListener('click', () => dlg.close());
 $('#form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const isPending = formKind === 'pending';
+  const isTask = formKind === 'task';
   const sel = $('#f-client-select').value;
   const body = {
     client: sel === '__new__' ? $('#f-client-new').value : sel,
-    amount: $('#f-amount').value,
-    service: $('#f-service').value,
     notes: $('#f-notes').value,
   };
-  body[isPending ? 'dueDate' : 'date'] = $('#f-date').value;
-  if (isPending) body.status = $('#f-status').value;
+  if (isTask) {
+    body.name = $('#f-service').value;
+    body.details = $('#f-details').value;
+    body.dueDate = $('#f-date').value;
+    body.status = $('#f-status').value;
+  } else {
+    body.amount = $('#f-amount').value;
+    body.service = $('#f-service').value;
+    body[isPending ? 'dueDate' : 'date'] = $('#f-date').value;
+    if (isPending) body.status = $('#f-status').value;
+  }
 
-  const base = isPending ? '/api/pendings' : '/api/payments';
+  const base = { received: '/api/payments', pending: '/api/pendings', task: '/api/tasks' }[formKind];
   try {
     await api(editingId ? `${base}/${editingId}` : base, editingId ? 'PUT' : 'POST', body);
     dlg.close();

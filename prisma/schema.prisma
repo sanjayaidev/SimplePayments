@@ -12,6 +12,7 @@ model Client {
   name     String    @unique
   payments Payment[]
   pendings Pending[]
+  tasks    Task[]
 }
 
 // Money already received
@@ -35,4 +36,16 @@ model Pending {
   service  String
   notes    String?
   status   String   @default("Pending") // Pending | Partial | Paid | Cancelled
+}
+
+// Work to do for a client
+model Task {
+  id      Int      @id @default(autoincrement())
+  client  Client   @relation(fields: [clientId], references: [id])
+  clientId Int
+  name    String
+  details String?
+  dueDate DateTime @db.Date
+  status  String   @default("To do") // To do | In progress | Done
+  notes   String?
 }

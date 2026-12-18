@@ -12,6 +12,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const STATUSES = ['Pending', 'Partial', 'Paid', 'Cancelled'];
+const TASK_STATUSES = ['To do', 'In progress', 'Done'];
 
 // ---------- helpers ----------
 const toDate = (s) => {
@@ -164,6 +165,76 @@ app.patch('/api/pendings/:id/status', wrap(async (req, res) => {
 
 app.delete('/api/pendings/:id', wrap(async (req, res) => {
   await prisma.pending.delete({ where: { id: Number(req.params.id) } });
+  res.json({ ok: true });
+}));
+
+// ---------- tasks ----------
+const serializeTask = (t) => ({
+  id: t.id,
+  client: t.client.name,
+  name: t.name,
+  details: t.details || '',
+  dueDate: ymd(t.dueDate),
+  status: t.status,
+  notes: t.notes || '',
+});
+
+function parseTask(body) {
+  const dueDate = toDate(body.dueDate);
+  if (!dueDate) throw new Error('A valid due date is required');
+  const name = (body.name || '').trim();
+  if (!name) throw new Error('Task name is required');
+  return {
+    name,
+    dueDate,
+    details: (body.details || '').trim() || null,
+    notes: (body.notes || '').trim() || null,
+  };
+}
+
+app.get('/api/tasks', wrap(async (req, res) => {
+  const rows = await prisma.task.findMany({
+    include: { client: true },
+    orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+  });
+  res.json(rows.map(serializeTask));
+}));
+
+app.post('/api/tasks', wrap(async (req, res) => {
+  const data = parseTask(req.body);
+  const status = TASK_STATUSES.includes(req.body.status) ? req.body.status : 'To do';
+  const client = await resolveClient(req.body.client);
+  const row = await prisma.task.create({
+    data: { ...data, status, clientId: client.id },
+    include: { client: true },
+  });
+  res.status(201).json(serializeTask(row));
+}));
+
+app.put('/api/tasks/:id', wrap(async (req, res) => {
+  const data = parseTask(req.body);
+  if (!TASK_STATUSES.includes(req.body.status)) throw new Error('Invalid status');
+  const client = await resolveClient(req.body.client);
+  const row = await prisma.task.update({
+    where: { id: Number(req.params.id) },
+    data: { ...data, status: req.body.status, clientId: client.id },
+    include: { client: true },
+  });
+  res.json(serializeTask(row));
+}));
+
+app.patch('/api/tasks/:id/status', wrap(async (req, res) => {
+  if (!TASK_STATUSES.includes(req.body.status)) throw new Error('Invalid status');
+  const row = await prisma.task.update({
+    where: { id: Number(req.params.id) },
+    data: { status: req.body.status },
+    include: { client: true },
+  });
+  res.json(serializeTask(row));
+}));
+
+app.delete('/api/tasks/:id', wrap(async (req, res) => {
+  await prisma.task.delete({ where: { id: Number(req.params.id) } });
   res.json({ ok: true });
 }));
 

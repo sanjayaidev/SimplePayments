@@ -13,6 +13,7 @@
       <button data-tab="dashboard" class="active">Dashboard</button>
       <button data-tab="received">Received</button>
       <button data-tab="pending">Pending</button>
+      <button data-tab="tasks">Tasks</button>
     </nav>
   </header>
 
@@ -64,9 +65,25 @@
       </div>
       <div class="table-wrap"><table id="pending-table"></table></div>
     </section>
+
+    <!-- Tasks -->
+    <section id="tab-tasks" hidden>
+      <div class="toolbar">
+        <h2>Tasks</h2>
+        <label>Show
+          <select id="task-filter">
+            <option value="open" selected>Open (To do + In progress)</option>
+            <option value="all">All</option>
+            <option>To do</option><option>In progress</option><option>Done</option>
+          </select>
+        </label>
+        <button class="primary" id="add-task">+ Add task</button>
+      </div>
+      <div class="table-wrap"><table id="task-table"></table></div>
+    </section>
   </main>
 
-  <!-- Add / edit dialog -->
+  <!-- Add / edit dialog (shared by payments, pending entries and tasks) -->
   <dialog id="dlg">
     <form id="form" method="dialog">
       <h3 id="dlg-title"></h3>
@@ -76,19 +93,20 @@
       </label>
       <input id="f-client-new" placeholder="New client name" hidden />
 
+      <label id="f-service-wrap"><span id="f-service-label">For which service</span>
+        <input id="f-service" required />
+      </label>
+      <label id="f-details-wrap" hidden>Details
+        <textarea id="f-details" rows="3"></textarea>
+      </label>
       <label><span id="f-date-label">Date</span>
         <input type="date" id="f-date" required />
       </label>
-      <label>Amount (₹)
+      <label id="f-amount-wrap">Amount (₹)
         <input type="number" id="f-amount" min="0" step="0.01" required />
       </label>
-      <label>For which service
-        <input id="f-service" required />
-      </label>
       <label id="f-status-wrap" hidden>Status
-        <select id="f-status">
-          <option>Pending</option><option>Partial</option><option>Paid</option><option>Cancelled</option>
-        </select>
+        <select id="f-status"></select>
       </label>
       <label>Notes (optional)
         <textarea id="f-notes" rows="2"></textarea>
